@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
 <title>Learning Hub 🚀</title>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#34d399">
 <style>
 :root {
   --bg:       #080d1f;
@@ -3298,6 +3300,13 @@ function ppEndGame(){
    BOOT
 ══════════════════════════════════════════════ */
 renderHub();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./service-worker.js')
+    .then(() => console.log('PWA ready 🚀'))
+    .catch(err => console.log('SW error', err));
+}
 </script>
 </body>
 </html>

@@ -713,6 +713,8 @@ body{
 .mem-card.matched{border-color:var(--lc);background:color-mix(in srgb,var(--lc) 10%,transparent);}
 .mem-card.wrong-flash .mem-card-inner{animation:memWrongFlash .5s ease;}
 @keyframes memWrongFlash{0%,100%{transform:rotateY(180deg);}20%{transform:rotateY(180deg) translateX(-6px);}40%{transform:rotateY(180deg) translateX(6px);}60%{transform:rotateY(180deg) translateX(-4px);}80%{transform:rotateY(180deg) translateX(4px);}}
+@keyframes memCardIn{from{opacity:0;transform:scale(.5) rotateY(-90deg);}to{opacity:1;transform:scale(1) rotateY(0);}}
+@keyframes memMatchBounce{0%{transform:rotateY(180deg) scale(1);}25%{transform:rotateY(180deg) scale(1.2);}50%{transform:rotateY(180deg) scale(.95);}75%{transform:rotateY(180deg) scale(1.08);}100%{transform:rotateY(180deg) scale(1);}}
 
 /* ════ PATTERN PREDICTOR CSS ════ */
 .pat-sequence{display:flex;gap:clamp(6px,2vw,10px);justify-content:center;flex-wrap:wrap;margin:.5rem 0 .75rem;}
@@ -1560,25 +1562,31 @@ function bEndGame(){
 /* ══════════════════════════════════════════════
    GAME 4: MEMORY MATCH  (numbers only, 3D flip)
 ══════════════════════════════════════════════ */
-// Pairs: [value shown on card A, value shown on card B, pairKey]
-// We match by pairKey so each card just shows its number label
+// Pure number pairs — matching equivalent values shown as different representations
 const MEM_PAIRS=[
-  {a:'6',  b:'2×3', k:'p1'}, {a:'20', b:'4×5', k:'p2'},
-  {a:'42', b:'6×7', k:'p3'}, {a:'72', b:'8×9', k:'p4'},
-  {a:'9',  b:'3²',  k:'p5'}, {a:'25', b:'5²',  k:'p6'},
-  {a:'16', b:'4²',  k:'p7'}, {a:'36', b:'6²',  k:'p8'},
-  {a:'12', b:'3×4', k:'p9'}, {a:'15', b:'3×5', k:'p10'},
-  {a:'18', b:'2×9', k:'p11'},{a:'24', b:'4×6', k:'p12'},
-  {a:'28', b:'4×7', k:'p13'},{a:'30', b:'5×6', k:'p14'},
-  {a:'35', b:'5×7', k:'p15'},{a:'45', b:'5×9', k:'p16'},
+  {a:'6',   b:'6',   k:'p1'},  {a:'12',  b:'12',  k:'p2'},
+  {a:'15',  b:'15',  k:'p3'},  {a:'20',  b:'20',  k:'p4'},
+  {a:'9',   b:'9',   k:'p5'},  {a:'16',  b:'16',  k:'p6'},
+  {a:'25',  b:'25',  k:'p7'},  {a:'36',  b:'36',  k:'p8'},
+  {a:'24',  b:'24',  k:'p9'},  {a:'30',  b:'30',  k:'p10'},
+  {a:'18',  b:'18',  k:'p11'}, {a:'42',  b:'42',  k:'p12'},
+  {a:'28',  b:'28',  k:'p13'}, {a:'35',  b:'35',  k:'p14'},
+  {a:'45',  b:'45',  k:'p15'}, {a:'72',  b:'72',  k:'p16'},
 ];
+// Generate two styled variants of the same number so the cards look different but match
+function memStyleNum(n, variant){
+  const v=variant%3;
+  if(v===0) return `${n}`;                        // plain number
+  if(v===1) return `${Math.floor(n/2)}+${n-Math.floor(n/2)}`; // sum split
+  return `${n}`;                                   // fallback plain
+}
 let memCards=[],memFlipped=[],memMatched=0,memLocked=false,memScore=0,memMoves=0,memStart=0,memTiv=null,memElapsed=0;
 
 function buildMemHTML(){
   return `<div class="game-wrap" style="--lc:var(--c-mem)">
   <div id="memIntro" style="text-align:center;margin-bottom:1rem">
     <div style="font-family:'Baloo 2',cursive;font-size:1.6rem;font-weight:800;color:var(--c-mem)">🃏 Memory Match</div>
-    <div style="font-size:.75rem;color:var(--text2);margin-bottom:.5rem">Match numbers to their equivalent expressions!</div>
+    <div style="font-size:.75rem;color:var(--text2);margin-bottom:.5rem">Find the matching number pairs before your friend!</div>
     <div style="display:flex;gap:8px;justify-content:center;margin-bottom:.75rem;flex-wrap:wrap">
       ${[['Easy','6 pairs','4×3'],['Medium','8 pairs','4×4'],['Hard','10 pairs','5×4']].map(([l,p,g],i)=>
         `<button onclick="mMemLevel(${i})" id="mml-${i}" style="padding:.4rem .8rem;border-radius:20px;border:2px solid ${i===0?'var(--c-mem)':'var(--border)'};background:${i===0?'rgba(167,139,250,.2)':'var(--card2)'};color:${i===0?'var(--c-mem)':'var(--text2)'};font-family:'Baloo 2',cursive;cursor:pointer;font-size:.78rem;transition:all .2s">${l}<br><span style="font-size:.62rem;opacity:.7">${p}</span></button>`
@@ -1615,10 +1623,21 @@ window.mMemLevel=function(lvl){
 function initMem(){
   memFlipped=[];memMatched=0;memLocked=false;memScore=0;memMoves=0;memElapsed=0;
   clearInterval(memTiv);
-  const pool=shuffle([...MEM_PAIRS]).slice(0,memPairCount);
-  // Each pair produces 2 cards
+  // Generate random number pairs in range based on difficulty
+  const maxN = memPairCount<=6 ? 30 : memPairCount<=8 ? 50 : 80;
+  const numPool=[];
+  const used=new Set();
+  while(numPool.length<memPairCount){
+    const n=Math.floor(Math.random()*maxN)+5;
+    if(!used.has(n)){used.add(n);numPool.push(n);}
+  }
+  // Each number appears on 2 cards with same key
   const rawCards=[];
-  pool.forEach(p=>{rawCards.push({label:p.a,key:p.k});rawCards.push({label:p.b,key:p.k});});
+  numPool.forEach((n,ki)=>{
+    const key='p'+(ki+1);
+    rawCards.push({label:String(n), num:n, key, variant:0});
+    rawCards.push({label:String(n), num:n, key, variant:1});
+  });
   memCards=shuffle(rawCards);
   const intro=document.getElementById('memIntro');
   const ga=document.getElementById('memGameArea');
@@ -1633,11 +1652,20 @@ function initMem(){
     el.className='mem-card';
     el.id='mc'+i;
     el.dataset.key=card.key;
-    el.dataset.label=card.label;
+    el.dataset.num=card.num;
+    // Each pair gets a consistent hue so matching pairs share colour
+    const hue=(card.num*37)%360;
+    el.dataset.hue=hue;
     el.innerHTML=`<div class="mem-card-inner">
-      <div class="mem-back"><div class="mem-back-icon">?</div></div>
-      <div class="mem-face">${card.label}</div>
+      <div class="mem-back">
+        <div class="mem-back-icon" style="font-size:1.4rem;opacity:.4">🎴</div>
+      </div>
+      <div class="mem-face" style="background:hsl(${hue},60%,18%);border-radius:8px;color:hsl(${hue},90%,75%);font-size:clamp(1.1rem,4vw,1.6rem)">
+        ${card.label}
+      </div>
     </div>`;
+    // staggered entrance animation
+    el.style.animation=`memCardIn .4s ease ${(i*0.04).toFixed(2)}s both`;
     el.addEventListener('click',()=>memFlip(i));
     el.addEventListener('touchstart',e=>{e.preventDefault();memFlip(i);},{passive:false});
     grid.appendChild(el);
@@ -1666,24 +1694,40 @@ function memFlip(i){
     memLocked=true;
     if(isMatch){
       setTimeout(()=>{
-        cA.classList.add('matched');cB.classList.add('matched');
+        // correct: glow border + pop + particles + ripple
+        [cA,cB].forEach(c=>{
+          c.classList.add('matched');
+          c.querySelector('.mem-face').style.boxShadow=`0 0 18px hsl(${c.dataset.hue},80%,55%)`;
+        });
         spawnParticles(cA,'#a78bfa');
+        spawnParticles(cB,'#c084fc');
+        // score flash
+        const n=parseInt(cA.dataset.num)||0;
+        showSC(`+${n} ✓`,'#a78bfa');
         memFlipped=[];memMatched++;memLocked=false;
         const total=memPairCount;
         const info=document.getElementById('memInfo');
         if(info)info.textContent=memMatched+' / '+total+' pairs';
-        if(memMatched===total)setTimeout(memEnd,600);
-      },350);
+        if(memMatched===total)setTimeout(memEnd,700);
+      },300);
     } else {
-      // Wrong-flash animation then flip back
+      // wrong: red flash, shake, then flip back with a different back colour flash
       setTimeout(()=>{
-        cA.classList.add('wrong-flash');cB.classList.add('wrong-flash');
+        [cA,cB].forEach(c=>{
+          c.classList.add('wrong-flash');
+          const face=c.querySelector('.mem-face');
+          if(face){ face.style.background='rgba(248,113,113,.25)'; face.style.color='#f87171'; }
+        });
         setTimeout(()=>{
-          cA.classList.remove('flipped','wrong-flash');
-          cB.classList.remove('flipped','wrong-flash');
+          [cA,cB].forEach(c=>{
+            c.classList.remove('flipped','wrong-flash');
+            const face=c.querySelector('.mem-face');
+            const hue=parseInt(c.dataset.hue)||200;
+            if(face){ face.style.background=`hsl(${hue},60%,18%)`; face.style.color=`hsl(${hue},90%,75%)`; }
+          });
           memFlipped=[];memLocked=false;
-        },500);
-      },200);
+        },550);
+      },180);
     }
   }
 }
@@ -2045,7 +2089,8 @@ function frBuildChoices(){
     const isCorrect=on===num&&od===den;
     const wrapper=document.createElement('div');
     wrapper.style.cssText=`background:var(--card2);border:2px solid rgba(255,255,255,.07);border-radius:14px;padding:.6rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;transition:transform .15s,border-color .15s;-webkit-tap-highlight-color:transparent`;
-    wrapper.innerHTML=frMakePizzaSVG(on,od,size,false,color)+`<div style="font-family:'Baloo 2',cursive;font-size:1rem;color:var(--text)">${opt}</div>`;
+    wrapper.innerHTML=frMakePizzaSVG(on,od,size,false,color);
+    wrapper.title=opt; // tooltip only, not displayed
     wrapper.onmouseenter=()=>{if(!wrapper.dataset.answered)wrapper.style.transform='translateY(-3px)';};
     wrapper.onmouseleave=()=>{if(!wrapper.dataset.answered)wrapper.style.transform='';};
     wrapper.onclick=()=>frHandle(wrapper,isCorrect,on,od,num,den);
@@ -2062,18 +2107,16 @@ function frHandle(wrapper,isCorrect,on,od,num,den){
     frStreak++;const tb=Math.max(0,Math.round(200*(frTLeft/frTMax))),gained=150+tb;
     frScore+=gained;
     wrapper.style.borderColor='#e879f9';wrapper.style.background='rgba(232,121,249,.12)';
-    // re-draw with highlight
-    wrapper.innerHTML=frMakePizzaSVG(on,od,110,true,'#e879f9')+`<div style="font-family:'Baloo 2',cursive;font-size:1rem;color:#e879f9">${on}/${od} ✓</div>`;
+    wrapper.innerHTML=frMakePizzaSVG(on,od,110,true,'#e879f9');
     showFB('✓','#e879f9');showSC('+'+gained,'#e879f9');spawnParticles(wrapper,'#e879f9');
     if(frStreak>=3){const se=document.getElementById('frStreak');if(se)se.innerHTML=`<span class="streak-tag">🔥 ${frStreak} streak!</span>`;}
     frResults.push(true);
   } else {
     frStreak=0;wrapper.style.borderColor='#f87171';wrapper.style.background='rgba(248,113,113,.1)';
     showFB('✗','#f87171');
-    // highlight the correct one
+    // highlight correct by title attribute (no caption text)
     document.querySelectorAll('#frChoices>div').forEach(w=>{
-      const lbl=w.querySelector('div');
-      if(lbl&&lbl.textContent===`${num}/${den}`){w.style.borderColor='#e879f9';w.innerHTML=frMakePizzaSVG(num,den,110,true,'#e879f9')+`<div style="font-family:'Baloo 2',cursive;font-size:1rem;color:#e879f9">${num}/${den} ✓</div>`;}
+      if(w.title===`${num}/${den}`){w.style.borderColor='#e879f9';w.innerHTML=frMakePizzaSVG(num,den,110,true,'#e879f9');}
     });
     const se=document.getElementById('frStreak');if(se)se.innerHTML='';frResults.push(false);
   }
@@ -2098,8 +2141,7 @@ function frTimeout(){
   const {num,den}=frCurrentFrac;
   document.querySelectorAll('#frChoices>div').forEach(w=>{
     w.dataset.answered='1';w.style.cursor='default';
-    const lbl=w.querySelector('div');
-    if(lbl&&lbl.textContent===`${num}/${den}`){w.style.borderColor='#e879f9';w.innerHTML=frMakePizzaSVG(num,den,110,true,'#e879f9')+`<div style="font-family:'Baloo 2',cursive;font-size:1rem;color:#e879f9">${num}/${den} ✓</div>`;}
+    if(w.title===`${num}/${den}`){w.style.borderColor='#e879f9';w.innerHTML=frMakePizzaSVG(num,den,110,true,'#e879f9');}
   });
   frTimes.push(frTMax);frResults.push(false);showFB('⏰','#fbbf24');frQ++;setTimeout(frNextQ,1100);
 }
@@ -2139,99 +2181,12 @@ const WB_LETTER_SETS = [
 ];
 
 // Large valid word set (3-9 letter common English words)
-const WB_VALID = new Set(`ace aces act acts add age aged ago aid aim air ale all aloe also
-alto amen amid ammo amp amps and ane ant ante ants any ape apt arc are arm arms art arts
-ash ask ate aunt auto awe axe bare bark barn base bale ball ban band bane bang bare barn
-bat bate bath bay bear beat bed beer beg bell belt ben best bet bide bile bill bin bite
-blast blear bleat bless blest blow blue boar boat bold bolt bone boon bore born boss bout
-bowl brag braid brain brake bran brave break bride brief brim bring brisk broad broke broom
-brow bulk bull burn burp buss bust calm camp can cane cap cape car card care carp cart case
-cast cave cent chair champ chant charm chase cheap cheer chief chip clan clap claw clay
-cleat clip clog clog close cloth coal coat coil cold colt come cone cool cope cord core corn
-cost cot cow cram crane crape crash crave cream crest crop crow curt dale dam dare dark dart
-dash date dear debt deck deed deem deep den dent desk dew dial dime dine dirt disc disk dome
-don dote dote dove down drag drain drape draw dream drive drone drop drum dual dump dune
-dust each earl earn east eat edge eels emit emit epic etna even ever exit expo face fact fade
-fail fair fake fall fame fane fare farm fast fate fawn feat feel feet felt fend fern fest fiat
-field file fill film find fine fist five flag flame flap flat flaw flea fled flesh flew fling
-flint flip flit float floor flop flow foam foil fold font fool fore fork form fort foul four
-frame franc fray free fret frog from fuel full fume fund gale game gang gate gave gear gem
-gild gilt glad gland glare glass glen glide glow glue gnat goad goal gown grab grace grade
-grain gram grant grape grasp grate grave gray graze greet grey grim grin grip groan grove
-grow gulf gull gulp gust hale half hall halt hand hare hark harm harp hart haste hate have
-head heal heap heat heel helm help hemp herd here hero hire hive hoar hold hole home hope
-horn hose host hour hull hump hunt hurl idle lamp land lane last late lath lave lawn lead
-leaf lean leap lend lens lest lime limp line lint lion lore lark liar lien lime list live
-loan lobe loch loft long loom lore lorn lure mace made main male mall mane manor maple mare
-mark mars mart mast mate meal mean meat meet melt memo men met mile mill mind mint mire mist
-mode mole moon mope more moss most mote mould mourn move mule nail name nape narc near nest
-nick node none noon nope norm nose note numb oast ogle open oral orb ores oval oven page
-pain pair pale palm pane pare park part past path pave peal peat peel peer pelt perk pert
-pest pine ping pint pipe plan plane plant plate plea plead pleat plot plow plug plum plus
-plume poet pole pore port pose post pour pram pray prep prim prod prop prose proud prowl
-prune pull pump pure push rage raid rail rain rake ramp rang rank rant rape rasp rate rave
-read real reap reed rein rent rest rice ride rift ring rink riot rise roam roar robe rode
-role roll romp root rope rose rote rout rule rung runt ruse rush rust sage sail sake sale
-salt same sane sap sate save seal seam sear seat sect self semi send sent sera shed shin
-ship shoe shone shop shot show shut side sift silk sill silo silt sing siren sire site skin
-skip slab slain slam slap slab slat sled slim slip slit sloe slop slow slug slum snap snarl
-snare snip sole some song soot sore sort soul span spar spare spat spec sped spin spine spite
-spoil spoke spool sport spot spout spray spree sprint spur stab staid stain stair stale stall
-stamp stand stare start steal steam steel steep steer stem step stew stin sting stir stock
-stone stop store storm stout strap straw stream strip stroke strong strut stud stump sunder
-sung sunk sure swam swap swear sweat swim swirl swoon sword tale tall tame tang tape tare tarp
-tart task teal team tear teat tell tend tent term test tide tile tilt time tire toil toll
-tomb tone top tore toss tour town tram trap trim trio trip trod true tuck tug tune turn twin
-type vale vane veil vela vend vent verb vile vine vise vote wade wait wake wane ward ware
-warn warp wart wane wave wear weed weld well wend west whip wile will wind wine wink wire
-wise wish wisp woad woke wolf writ yard yarn yore zero acorn adore alert align alter aloft
-alter amber ample angle antic apart apple apply arbor ardor argue arise armor aroma ascot
-aside asset atone bacon baker beard beast beige bevel birch blade blame blend bliss block
-blood blown blunt board boast boost braid break brine brink broil brook broom broth brown built
-burst camel canoe cargo caste catch chain chalk champ chant charm chase cheap check chess
-chime chine choir cider cigar civic civil claim clamp clank clash clasp cleat clear cleft
-climb clink clone close coast comet comic coral count cover crack craft cramp crane crane crash
-crave crawl crazy crimp crone cross crowd crown crush crust dairy dance daunt depth disco
-ditty divert dodgy draft drain drake drank drawl dread drink drool droop drove drool dusky
-earth easel eight elder email ember emote enact equal erode erupt evade event exact exact
-exalt exert exile exist extra fable facet fairy falls false fancy fatal fault feast felon
-fence feral ferry fetch fever fibre field fiend fifty filed filth final fired first fixed
-flame flank flare flash fleet flesh flick flint float flock floor floss flout fluid flute
-focal focus folly force forge forge found found frame franc fresh friar fringe frown frost fruit
-fungi gauze ghoul giant given glade gland glare glean gleam gloss glove glower glyph grace
-grade grasp greed greet grief grime gripe groan grope grouse grove gruel grunt guile guise
-guise halve haven haven heart hearth heave hedge heist helix hence heron hinge hobby hoist
-holly hover hurtle hutch hyena hyper ideal idler igloo image imply inane inept infer inlay
-inner input irony ivory jaunt knack knave kneel kneel knife knight knoll known label lance
-large laser latch latch Latin layer leach leapt learn least ledge legal lemon level light
-limit linen liner liner litmus liver livid llama local lofty logic loser lover lower loyal
-lucid lunar lunge lusty lyric magic major maker manor march match mayor miser model molten
-monarch mortal mortar motif mount mourn muddy murky myrrh nasal naval nerve never night
-noble noisy north noted novel nymph oasis ocean olive onset optic orbit order ought ounce
-outer ovate oxide ozone panel panic parch parse party patch pause payee peace peach penny
-petal phase phobia piano pinch pixel pixel place plaid plain plume plush point poise polar
-porch porky posed potent power preen press price pride prime print prior prize probe prone
-prose proud prove prowl prude prune psalm puddle pupil purist quirk quota quote rabid radix
-ranch rapid raven reach realm rebel rebel refer reign relax relay relax relic repay repel
-repel repel replenish rerun revel revile rigid risky rival river rivet robin rocky roman root
-rouge royal ruddy ruler rupee rusty sadly saint salve satin scale scalp scant scamp scant
-scene scent scold scope scorn scout scrub seize sense serum serve seven sever shade shadow
-shaft shake shale shall shalt shame shape share shark sharp sheen sheer sheet shelf shell
-shift shine shirt shore short shout shove shrub sidle siege sieve sight sigma simmer since
-sinew sixth sixty sized skate skein skill skimp skull skunk slate sleet slender slide slope
-sloth slump slunk smart smear smell smile smite smock smoke snail snake snare sneak sneer
-sniff snore snout sober solid solve sorry south snarl space spawn speed spell spend spill
-spire spite split splat spoke spore sport spout spray spree sprig sprit spunk staff staid
-stain stale stall stamp stand stark stave steak steed steel steer stern stern stone stoop store
-stork storm stout straw strip strut style suave sugar suite sunny super surge swamp sward
-swarm swear sweat sweet swift swirl swoop swipe sword swift tabby taint talon tangy taper
-tardy taunt tawny tense tepid terse their thick thief thing think third thorn throb throne
-throw thrum thump tiara tiger tilts tipsy today token tonic topaz torso touch tough trace
-track trade trail train trait tramp tread treat trend trial trout trove troupe truly tryst
-tulip tuner tunic tutor twice twist tying udder ultra umbra uncle under undue unfit unite
-until untie undue upper urban usher utter valid valor value valve vegan verge vigil visor
-vista vital vivid vocal vodka voila vouch vowel wager waltz weary weave wedge weigh weird
-wield windy witty wolves wrath wring wrote yacht yearn yeast yield young zealous`.split(/\s+/).filter(w=>w.length>=3));
+// Word validator - pre-split array avoids newline parsing bugs
+function wbIsValid(w){
+  return WB_VALID_SET.has(w.toLowerCase());
+}
+const WB_VALID_ARR='ace,act,add,age,ago,aid,aim,air,ale,all,and,ant,any,ape,apt,arc,are,ark,arm,art,ash,ask,ate,awe,axe,bag,ban,bar,bat,bay,bed,beg,bet,bid,big,bit,bog,bow,box,boy,bud,bug,bun,bus,but,buy,cab,can,cap,car,cat,cob,cod,cog,cop,cow,cry,cub,cup,cut,dam,dew,dig,dim,dip,dog,dot,dry,dub,due,dug,ear,eat,egg,ego,elf,elm,end,era,eye,fan,far,fat,fax,fed,few,fig,fit,fix,fly,fog,for,fox,fry,fun,fur,gap,gas,gel,gem,get,gig,gin,god,got,gum,gun,gut,guy,had,ham,has,hat,hay,her,hew,hid,him,hip,his,hit,hog,hop,hot,how,hub,hug,hum,hut,ice,icy,ill,imp,ink,ion,ire,irk,ivy,jab,jag,jam,jar,jaw,jay,jet,jig,job,jog,joy,jug,jut,keg,key,kid,kin,kit,lag,lap,law,lax,lay,led,leg,let,lid,lip,lit,log,lop,lot,low,lug,mad,map,mar,mat,mix,mob,mod,mop,mud,mug,nab,nag,nap,net,nip,nod,nor,not,now,nun,nut,oak,oar,odd,ode,oil,old,opt,orb,ore,our,out,owe,owl,own,pad,pan,par,pat,paw,pay,pea,peg,pen,pep,pet,pig,pin,pit,ply,pod,pop,pot,pox,pro,pub,pun,pup,put,rag,ram,ran,rap,rat,raw,ray,red,ref,rep,rev,rig,rim,rip,rob,rod,rot,row,rub,rug,rum,run,rut,sad,sag,sap,sat,saw,say,sea,set,sew,shy,sip,sir,sit,six,ski,sky,sly,sob,sod,son,sow,spa,spy,sub,sum,sun,tab,tag,tan,tap,tar,tax,ten,thy,tin,tip,toe,ton,too,top,toy,try,tub,tug,urn,use,van,vat,vow,wag,war,was,wax,web,wed,wee,wet,who,why,wig,win,wit,woe,won,woo,yam,yap,yew,you,zap,zip,zoo,able,ache,acid,acre,aged,aide,airy,also,alto,amid,area,army,arty,aunt,auto,avid,away,axle,baby,back,bail,bait,bake,bale,ball,band,bane,bang,bank,bare,bark,barn,base,bash,bask,bath,bead,beak,beam,bean,bear,beat,beef,been,beer,beet,bell,belt,best,bide,bike,bile,bill,bind,bird,bite,blow,blue,boat,body,bold,bolt,bond,bone,book,boom,boon,bore,born,both,bowl,brag,bran,brew,brim,buck,bulk,bull,bump,bunk,burn,burp,bury,bush,busy,cafe,cage,cake,call,calm,came,cane,cape,card,care,carp,cart,case,cash,cast,cave,cell,cent,chap,chat,chef,chip,chop,clad,clam,clap,claw,clay,clip,clot,club,clue,coal,coat,coil,cold,colt,come,cone,cook,cool,cope,cord,core,corn,cost,cram,crop,crow,cure,curl,curt,cute,dame,damp,dare,dark,dart,dash,date,dawn,dead,deaf,deal,dean,dear,debt,deck,deed,deem,deep,dent,deny,desk,dial,dice,dime,dine,dire,dirt,disc,dish,disk,dive,dock,dome,done,doom,dote,dove,down,drag,draw,drip,drop,drug,drum,dual,dull,dumb,dump,dune,dusk,dust,each,earl,earn,ease,east,edge,emit,epic,even,ever,evil,face,fact,fade,fail,fair,fake,fall,fame,fare,farm,fast,fate,fawn,fear,feat,feed,feel,feet,fell,felt,fend,fern,file,fill,film,find,fine,fire,firm,fish,fist,five,flag,flaw,flea,flew,flip,flit,flow,foam,foil,fold,font,fool,fore,fork,form,fort,foul,four,fray,free,frog,from,fuel,full,fume,fund,fury,fuse,fuss,gate,gave,gaze,gear,gild,gilt,glad,glee,glen,glue,gnat,goad,goal,gold,gone,gown,grab,grad,gram,gray,grew,grim,grin,grip,grow,gulf,gull,gulp,gust,hack,hail,hale,half,hall,halt,hand,hang,hare,hark,harm,harp,hart,hate,have,head,heal,heap,heat,heel,helm,help,hemp,herd,here,hero,hide,high,hill,hire,hive,hoar,hold,hole,home,hood,hook,hope,horn,hose,host,hour,hull,hump,hung,hunt,hurl,hurt,hymn,idle,inch,jade,jail,jest,join,joke,jolt,junk,just,keen,keep,kill,kind,king,knee,knew,knob,knot,know,lack,laid,lake,lamp,lane,lark,lash,last,late,lath,laud,lawn,lead,leaf,lean,leap,lend,lens,lest,lime,limp,line,link,lion,list,live,load,loam,loan,lobe,lock,loft,long,loom,lore,lose,lure,lurk,lush,lust,lute,mace,made,maid,mail,main,male,mall,malt,mane,many,mare,mark,mars,mart,mash,mast,mate,meal,mean,meat,meet,melt,memo,mere,mess,mild,mile,milk,mill,mind,mint,mire,mist,mode,mole,mood,moon,mope,more,most,mote,move,much,mule,mull,must,mute,nail,name,nape,narc,near,neat,neck,nest,nick,node,none,noon,nope,norm,nose,note,noun,numb,oast,ogle,once,only,open,oral,oval,oven,over,page,paid,pain,pair,pale,palm,pane,park,part,past,path,pave,peal,peat,peel,peer,pelt,perk,pert,pest,pine,ping,pint,pipe,plan,play,plea,plot,plow,plug,plum,plus,ploy,poet,pole,pore,port,pose,post,pour,pray,prep,prim,prod,prop,pull,pump,pure,push,race,rage,raid,rail,rain,rake,ramp,rang,rank,rant,rape,rasp,rate,rave,read,real,reap,reed,rein,rely,rent,rest,rice,ride,rift,ring,rink,riot,rise,roam,roar,robe,rode,role,roll,romp,root,rope,rose,rote,rout,rule,rung,runt,ruse,rush,rust,safe,sage,sail,sake,sale,salt,same,sane,sang,sash,save,seal,seam,sear,seat,seed,seek,seem,seen,self,sell,semi,send,sent,sewn,shed,shin,ship,shoe,shod,shop,shot,show,shut,side,sift,sign,silk,sill,silo,silt,sing,sire,site,size,skin,skip,slab,slap,slat,sled,slim,slip,slit,sloe,slop,slow,slug,slum,snap,snip,soap,sold,sole,some,song,soot,sore,sort,soul,span,spar,spat,sped,spin,spit,spot,spur,stag,star,stay,stem,step,stew,stir,stop,stud,sung,sunk,sure,swam,swap,swim,tack,tale,tall,tame,tang,tape,tare,tarp,tart,task,teal,team,tear,tell,tend,tent,term,test,tide,tile,tilt,time,tire,toil,toll,tomb,tone,tore,toss,tour,town,tram,trap,trim,trio,trip,trod,true,tuck,tune,turn,twin,type,vale,vane,veil,vend,vent,verb,vile,vine,vise,vote,wade,wait,wake,wane,ward,ware,warn,warp,wart,wave,wear,weed,weld,well,wend,west,whip,wile,will,wind,wine,wink,wire,wise,wish,wisp,woad,woke,wolf,wool,writ,yard,yarn,yore,about,above,abuse,acted,acute,adult,after,again,agent,agile,aging,agony,agree,ahead,aisle,alarm,album,alert,alien,align,alike,alive,alley,allow,alone,along,aloud,alter,amber,ample,angel,anger,angle,angry,annex,antic,anvil,apart,apple,apply,ardor,argue,arise,armor,aroma,arose,array,arrow,ascot,aside,asked,asset,atone,attic,audio,audit,avoid,awake,award,aware,awful,azure,bacon,badge,badly,baker,based,basic,basis,batch,beach,beard,beast,began,begin,being,below,bench,berth,birds,black,blade,blame,bland,blank,blaze,bleed,blend,bless,blind,block,blood,bloom,blown,board,boast,boost,booth,bound,brain,brand,brave,bread,break,breed,brick,bride,brief,brine,brink,brook,brood,brown,brush,build,built,bunch,burst,buyer,cabin,carry,catch,cause,cease,chain,chair,chalk,champ,chant,chaos,charm,chart,chase,cheap,check,cheek,cheer,chess,chime,choir,chord,civil,claim,clamp,clank,clash,clasp,clean,clear,cleft,climb,clink,clone,close,cloud,coach,coast,comet,comic,coral,count,cover,crack,craft,cramp,crane,crash,crazy,creed,crime,crimp,crone,cross,crowd,crown,crush,crust,curve,daily,dance,daunt,death,debut,delta,depth,derby,devil,dirty,disco,dodge,draft,drain,drama,drape,drawn,dread,dress,drift,drink,drive,drone,drool,droop,drove,dusky,dying,eagle,earth,eight,elder,elite,email,ember,empty,enact,enjoy,enter,equal,erode,erupt,every,evoke,exact,exist,extra,fable,facet,fairy,falls,false,fancy,fatal,fault,feast,fence,feral,ferry,fever,fiber,field,fiend,fifty,final,fired,first,fixed,flame,flank,flare,flash,flesh,flick,fling,flint,float,flock,floss,flout,fluid,flute,focal,focus,force,forge,found,frame,fresh,frost,fruit,funny,gauze,given,glade,gland,glare,glean,gleam,glide,gloss,glove,glory,grace,grade,grain,grand,grant,grasp,greed,greet,grief,grime,gripe,groan,grope,gross,group,gruel,grunt,guard,guile,guise,gusto,haven,heart,heavy,hedge,heist,hence,hinge,hobby,hoist,holly,honey,honor,hover,hurry,ideal,image,imply,inane,inept,infer,inner,input,irony,issue,jaunt,juice,juicy,knack,knave,knife,kneel,knoll,known,label,lance,large,laser,latch,layer,leach,learn,lease,ledge,legal,lemon,level,light,limit,liner,liver,logic,lofty,lover,loyal,lucid,lucky,magic,major,manor,maple,march,match,metal,minor,mirth,model,money,moral,mount,mourn,muddy,murky,music,naive,nerve,never,night,noble,noise,novel,occur,offer,often,onset,opera,outer,oxide,ozone,panic,parse,party,patch,pause,peace,peach,pearl,phase,piano,pixel,pilot,pinch,place,plain,plane,plant,plate,plaza,plead,plume,plush,point,poise,polar,porch,power,press,price,pride,prime,print,prior,prize,probe,prone,prose,proud,prove,queen,quote,raise,range,rapid,reach,realm,rebel,refer,reign,relax,relay,relic,repay,repel,revel,rigid,risky,rival,river,rivet,rocky,rouge,royal,ruddy,ruler,saint,salve,sauce,scale,scalp,scene,scent,scold,scope,scorn,scout,scrub,sense,seven,shade,shaft,shake,shale,shape,share,shark,sharp,sheen,sheet,shelf,shell,shift,shine,shirt,shore,short,shout,shove,shrub,siege,sight,skill,skimp,skull,skunk,slate,sleet,slide,slope,sloth,slump,smart,smear,smell,smile,smite,smoke,snail,snake,snare,sneak,sneer,sniff,snore,snout,sober,solar,solid,solve,sonic,sorry,south,space,spawn,spend,spill,spire,spite,split,spoke,spore,sport,spout,spray,spree,sprig,squad,staff,staid,stain,stale,stall,stamp,stand,stark,stave,steak,steed,steel,steer,stern,stone,stoop,store,stork,storm,stout,straw,strip,strut,study,style,suave,sugar,suite,sunny,super,surge,swamp,sward,swarm,swear,sweat,sweet,swift,swirl,swoop,swipe,sword,table,taint,talon,taper,tardy,taunt,tawny,tense,tepid,terse,thick,thief,thing,think,third,thorn,throb,throw,tiger,tonic,topaz,torso,touch,tough,trace,track,trade,trail,train,trait,tramp,tread,treat,trend,trial,trout,trove,truly,tulip,tuner,tunic,twice,twist,udder,ultra,under,undue,unfit,unite,until,upper,urban,usher,valid,valor,value,valve,verge,vigil,viral,vista,vital,vivid,vocal,vouch,vowel,wager,waltz,weary,weave,wedge,weigh,weird,windy,witty,wrath,wring,yacht,yearn,yeast,yield,young,absorb,accent,across,active,actual,adjust,afford,afraid,agency,annual,answer,appear,around,arrive,aspect,assert,assist,attack,attend,attire,august,author,autumn,battle,beauty,became,become,before,behave,behind,belong,beside,better,beyond,border,bother,bottle,bottom,branch,bridge,bright,broken,budget,bundle,burden,career,castle,cattle,caught,center,change,charge,choose,chosen,circle,clever,clouds,colour,combat,coming,commit,common,course,create,credit,crisis,custom,danger,debate,decide,defend,define,degree,demand,depend,derive,desert,design,detail,detect,differ,direct,divide,double,dragon,during,effect,effort,emerge,empire,enable,energy,engage,engine,ensure,entire,escape,estate,evolve,excuse,exempt,expand,expect,export,expose,extend,factor,father,figure,filter,finger,finish,flower,follow,forest,forget,format,former,foster,friend,future,garden,gather,gentle,global,govern,ground,growth,happen,health,helper,hidden,higher,honest,hunter,impact,import,impose,income,inform,inside,insist,insure,intend,invent,island,itself,joined,jungle,keeper,killer,ladder,launch,leader,league,length,likely,listen,little,living,locate,longer,market,master,matter,method,middle,mirror,modern,modify,moment,murder,myself,nation,nature,needed,normal,notice,object,obtain,office,option,origin,output,parent,passed,people,period,permit,person,phrase,planet,please,pocket,police,policy,portal,prefer,pretty,prince,profit,proper,public,pursue,random,reason,recipe,record,reduce,reform,regard,remain,remove,render,repair,repeat,report,rescue,resist,return,reveal,reward,rubber,safety,sample,second,secret,secure,select,sensor,series,settle,should,signal,simple,single,sister,slowly,social,source,spring,square,stable,stream,street,strict,strike,string,strong,struck,sudden,summer,supply,surely,system,target,though,thread,threat,timber,tissue,tongue,toward,travel,treaty,tricky,triple,trophy,trying,unable,unless,update,useful,valley,victim,violent,violet,vision,visual,volume,wander,weapon,weight,winner,wonder,wooden,worker,worthy,writer,yellow'.split(',');
+const WB_VALID_SET = new Set(WB_VALID_ARR);
 
 // Letter frequency weights for generating balanced 9-tile sets on the fly
 const WB_FREQ = 'EEEEEEEEAAAAAAIIIIIOOOOOOOUNNNNRRRRTTTTLLLLSSSSDDDDGGGBBCCMMPPFFHHVVWWYYKJXQZ';
@@ -2588,7 +2543,7 @@ function wbTryWord(word, source){
     wbSelected=sel; wbRenderCurrent();
   }
   // Dictionary check
-  if(!WB_VALID.has(word.toLowerCase())){
+  if(!WB_VALID_SET.has(word.toLowerCase())){
     wbSetTranscript(upper,'bad');
     wbSetFeedback(`"${upper}" — not a valid word!`,'bad');
     wbFlashBuildArea();
@@ -2680,11 +2635,16 @@ function wbStartMic(){
         if(e.results[i].isFinal) finalText=t;
         else interimText=t;
       }
-      // Show interim (greyed, italic) as user speaks
+      // Show live interim transcript as user speaks
       if(interimText) wbSetTranscript(interimText,'interim');
-      // Final result → try as a word
+      // Final result → immediately try as word (no submit button needed)
       if(finalText && finalText.length>=3){
-        wbTryWord(finalText.toLowerCase(),'voice');
+        wbSetTranscript(finalText,'interim');
+        // Small delay so user sees what was heard before processing
+        setTimeout(()=>wbTryWord(finalText.toLowerCase(),'voice'), 150);
+      } else if(finalText && finalText.length>0 && finalText.length<3){
+        wbSetTranscript(finalText,'bad');
+        wbSetFeedback('Too short — need 3+ letters','bad');
       }
     };
 
@@ -2928,43 +2888,154 @@ function aqEndGame(){
 }
 
 /* ══════════════════════════════════════════════
-   GAME 9: HUMAN BODY TAP
-   SVG body outline — a part glows, player taps it
+   GAME 9: HUMAN BODY TAP — realistic SVG
 ══════════════════════════════════════════════ */
 const BODY_TAP_QS=[
-  {part:'head',   label:'Head',    q:'Tap the HEAD'},
-  {part:'brain',  label:'Brain',   q:'Tap the BRAIN'},
-  {part:'heart',  label:'Heart',   q:'Tap the HEART'},
-  {part:'lungs',  label:'Lungs',   q:'Tap the LUNGS'},
-  {part:'stomach',label:'Stomach', q:'Tap the STOMACH'},
-  {part:'liver',  label:'Liver',   q:'Tap the LIVER'},
-  {part:'kidney', label:'Kidneys', q:'Tap the KIDNEYS'},
-  {part:'arm',    label:'Arm',     q:'Tap the ARM'},
-  {part:'leg',    label:'Leg',     q:'Tap the LEG'},
-  {part:'hand',   label:'Hand',    q:'Tap the HAND'},
+  {part:'head',    label:'Head',    q:'Tap the HEAD 🧠'},
+  {part:'heart',   label:'Heart',   q:'Tap the HEART ❤️'},
+  {part:'lungs',   label:'Lungs',   q:'Tap the LUNGS 🫁'},
+  {part:'stomach', label:'Stomach', q:'Tap the STOMACH 🫃'},
+  {part:'liver',   label:'Liver',   q:'Tap the LIVER 🟤'},
+  {part:'kidney',  label:'Kidneys', q:'Tap the KIDNEYS 🫘'},
+  {part:'arm',     label:'Arm',     q:'Tap the ARM 💪'},
+  {part:'leg',     label:'Leg',     q:'Tap the LEG 🦵'},
+  {part:'hand',    label:'Hand',    q:'Tap the HAND 🖐️'},
+  {part:'foot',    label:'Foot',    q:'Tap the FOOT 🦶'},
 ];
-// SVG body zones: each part has a polygon/circle approximation
-const BODY_SVG_ZONES={
-  head:   {shape:'ellipse',cx:100,cy:38,rx:28,ry:33},
-  brain:  {shape:'ellipse',cx:100,cy:28,rx:20,ry:18},
-  heart:  {shape:'ellipse',cx:90, cy:100,rx:14,ry:14},
-  lungs:  {shape:'rect',   x:68, y:80, w:64, h:40},
-  stomach:{shape:'ellipse',cx:100,cy:155,rx:20,ry:18},
-  liver:  {shape:'ellipse',cx:115,cy:140,rx:18,ry:16},
-  kidney: {shape:'rect',   x:74, y:160,w:52, h:28},
-  arm:    {shape:'rect',   x:36, y:90, w:22, h:80},
-  leg:    {shape:'rect',   x:74, y:230,w:52, h:90},
-  hand:   {shape:'ellipse',cx:47, cy:185,rx:14,ry:16},
-};
 
 let btQ=0,btScore=0,btStreak=0,btResults=[],btTimes=[],btTiv=null,btTLeft=0,btTMax=8,btQStart=0,btAnswered=false,btQuestions=[];
 
 function buildBodyTapHTML(){
-  // Build SVG body outline with clickable zones
-  const zones=Object.entries(BODY_SVG_ZONES).map(([id,z])=>{
-    if(z.shape==='ellipse') return `<ellipse id="btz-${id}" class="body-tap-zone" cx="${z.cx}" cy="${z.cy}" rx="${z.rx}" ry="${z.ry}" fill="rgba(134,239,172,.08)" stroke="rgba(134,239,172,.25)" stroke-width="1.5" onclick="btZoneTap('${id}')"/>`;
-    return `<rect id="btz-${id}" class="body-tap-zone" x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="6" fill="rgba(134,239,172,.08)" stroke="rgba(134,239,172,.25)" stroke-width="1.5" onclick="btZoneTap('${id}')"/>`;
-  }).join('');
+  // Detailed realistic SVG body — front view, anatomically positioned organs
+  const svgBody=`<svg id="btSvg" viewBox="0 0 200 420" xmlns="http://www.w3.org/2000/svg"
+    style="width:100%;max-height:340px;filter:drop-shadow(0 0 12px rgba(253,186,116,.15))">
+    <defs>
+      <radialGradient id="skinGrad" cx="50%" cy="30%" r="70%">
+        <stop offset="0%" stop-color="#f5c99a"/>
+        <stop offset="100%" stop-color="#d4956a"/>
+      </radialGradient>
+      <radialGradient id="skinGrad2" cx="50%" cy="40%" r="60%">
+        <stop offset="0%" stop-color="#e8b888"/>
+        <stop offset="100%" stop-color="#c4825a"/>
+      </radialGradient>
+    </defs>
+
+    <!-- ── LEGS ── -->
+    <g id="btz-leg" class="body-tap-zone" onclick="btZoneTap('leg')" style="cursor:pointer">
+      <!-- left thigh -->
+      <path d="M78,235 Q72,255 70,290 Q68,310 70,330 Q72,340 80,340 Q88,340 90,330 Q92,310 90,290 Q88,255 84,235 Z" fill="url(#skinGrad2)" stroke="#b8763a" stroke-width="1"/>
+      <!-- right thigh -->
+      <path d="M116,235 Q122,255 124,290 Q126,310 124,330 Q122,340 114,340 Q106,340 104,330 Q102,310 104,290 Q106,255 110,235 Z" fill="url(#skinGrad2)" stroke="#b8763a" stroke-width="1"/>
+      <!-- left shin -->
+      <path d="M70,330 Q67,355 66,375 Q65,390 69,395 Q74,400 80,398 Q86,396 87,385 Q88,370 87,350 Q86,340 80,340 Z" fill="url(#skinGrad2)" stroke="#b8763a" stroke-width="1"/>
+      <!-- right shin -->
+      <path d="M124,330 Q127,355 128,375 Q129,390 125,395 Q120,400 114,398 Q108,396 107,385 Q106,370 107,350 Q108,340 114,340 Z" fill="url(#skinGrad2)" stroke="#b8763a" stroke-width="1"/>
+      <text x="97" y="300" text-anchor="middle" font-size="7" fill="rgba(255,255,255,0)" class="bt-zone-label">LEG</text>
+    </g>
+
+    <!-- ── FEET ── -->
+    <g id="btz-foot" class="body-tap-zone" onclick="btZoneTap('foot')" style="cursor:pointer">
+      <!-- left foot -->
+      <path d="M66,393 Q62,400 60,408 Q59,414 64,416 Q72,418 82,416 Q88,413 88,408 Q88,402 86,398 Z" fill="url(#skinGrad)" stroke="#b8763a" stroke-width="1"/>
+      <!-- right foot -->
+      <path d="M128,393 Q132,400 134,408 Q135,414 130,416 Q122,418 112,416 Q106,413 106,408 Q106,402 108,398 Z" fill="url(#skinGrad)" stroke="#b8763a" stroke-width="1"/>
+    </g>
+
+    <!-- ── TORSO ── -->
+    <path d="M68,115 Q60,120 58,135 Q55,160 56,185 Q57,210 60,230 Q64,242 80,245 Q97,248 114,245 Q130,242 134,230 Q137,210 138,185 Q139,160 136,135 Q134,120 126,115 Z" fill="url(#skinGrad2)" stroke="#b8763a" stroke-width="1.2"/>
+
+    <!-- ── ARMS ── -->
+    <g id="btz-arm" class="body-tap-zone" onclick="btZoneTap('arm')" style="cursor:pointer">
+      <!-- left upper arm -->
+      <path d="M60,118 Q48,125 44,145 Q40,165 42,185 Q44,198 52,200 Q60,200 63,188 Q66,170 65,148 Q64,128 60,118 Z" fill="url(#skinGrad2)" stroke="#b8763a" stroke-width="1"/>
+      <!-- left forearm -->
+      <path d="M42,185 Q36,200 34,220 Q32,240 35,255 Q39,265 46,263 Q53,261 55,248 Q57,232 57,212 Q57,198 52,200 Z" fill="url(#skinGrad2)" stroke="#b8763a" stroke-width="1"/>
+      <!-- right upper arm -->
+      <path d="M134,118 Q146,125 150,145 Q154,165 152,185 Q150,198 142,200 Q134,200 131,188 Q128,170 129,148 Q130,128 134,118 Z" fill="url(#skinGrad2)" stroke="#b8763a" stroke-width="1"/>
+      <!-- right forearm -->
+      <path d="M152,185 Q158,200 160,220 Q162,240 159,255 Q155,265 148,263 Q141,261 139,248 Q137,232 137,212 Q137,198 142,200 Z" fill="url(#skinGrad2)" stroke="#b8763a" stroke-width="1"/>
+    </g>
+
+    <!-- ── HANDS ── -->
+    <g id="btz-hand" class="body-tap-zone" onclick="btZoneTap('hand')" style="cursor:pointer">
+      <!-- left hand -->
+      <ellipse cx="40" cy="268" rx="12" ry="10" fill="url(#skinGrad)" stroke="#b8763a" stroke-width="1"/>
+      <line x1="30" y1="265" x2="26" y2="255" stroke="#b8763a" stroke-width="3" stroke-linecap="round"/>
+      <line x1="33" y1="262" x2="30" y2="252" stroke="#b8763a" stroke-width="3" stroke-linecap="round"/>
+      <line x1="38" y1="260" x2="36" y2="250" stroke="#b8763a" stroke-width="3" stroke-linecap="round"/>
+      <line x1="43" y1="260" x2="43" y2="250" stroke="#b8763a" stroke-width="3" stroke-linecap="round"/>
+      <line x1="48" y1="262" x2="50" y2="254" stroke="#b8763a" stroke-width="3" stroke-linecap="round"/>
+      <!-- right hand -->
+      <ellipse cx="154" cy="268" rx="12" ry="10" fill="url(#skinGrad)" stroke="#b8763a" stroke-width="1"/>
+      <line x1="164" y1="265" x2="168" y2="255" stroke="#b8763a" stroke-width="3" stroke-linecap="round"/>
+      <line x1="161" y1="262" x2="164" y2="252" stroke="#b8763a" stroke-width="3" stroke-linecap="round"/>
+      <line x1="156" y1="260" x2="158" y2="250" stroke="#b8763a" stroke-width="3" stroke-linecap="round"/>
+      <line x1="151" y1="260" x2="151" y2="250" stroke="#b8763a" stroke-width="3" stroke-linecap="round"/>
+      <line x1="146" y1="262" x2="144" y2="254" stroke="#b8763a" stroke-width="3" stroke-linecap="round"/>
+    </g>
+
+    <!-- ── NECK ── -->
+    <path d="M85,88 Q85,105 82,115 Q88,118 100,119 Q112,118 112,115 Q109,105 109,88 Z" fill="url(#skinGrad2)" stroke="#b8763a" stroke-width="1"/>
+
+    <!-- ── HEAD ── -->
+    <g id="btz-head" class="body-tap-zone" onclick="btZoneTap('head')" style="cursor:pointer">
+      <ellipse cx="100" cy="55" rx="34" ry="40" fill="url(#skinGrad)" stroke="#b8763a" stroke-width="1.5"/>
+      <!-- hair -->
+      <path d="M66,48 Q62,20 80,10 Q100,2 120,10 Q138,20 134,48 Q128,28 100,26 Q72,28 66,48 Z" fill="#6b3a2a" stroke="none"/>
+      <!-- eyes -->
+      <ellipse cx="88" cy="52" rx="5" ry="4" fill="#fff"/>
+      <ellipse cx="112" cy="52" rx="5" ry="4" fill="#fff"/>
+      <ellipse cx="89" cy="53" rx="3" ry="3" fill="#3d2b0a"/>
+      <ellipse cx="113" cy="53" rx="3" ry="3" fill="#3d2b0a"/>
+      <!-- nose -->
+      <path d="M98,56 Q95,65 93,68 Q97,70 100,70 Q103,70 107,68 Q105,65 102,56 Z" fill="none" stroke="#b8763a" stroke-width="1"/>
+      <!-- mouth -->
+      <path d="M90,76 Q100,82 110,76" fill="none" stroke="#c06050" stroke-width="1.5" stroke-linecap="round"/>
+      <!-- ears -->
+      <ellipse cx="66" cy="58" rx="6" ry="9" fill="url(#skinGrad)" stroke="#b8763a" stroke-width="1"/>
+      <ellipse cx="134" cy="58" rx="6" ry="9" fill="url(#skinGrad)" stroke="#b8763a" stroke-width="1"/>
+    </g>
+
+    <!-- ── ORGANS (inside torso, semi-transparent layer) ── -->
+    <!-- Ribcage hint -->
+    <path d="M72,128 Q68,140 68,155 Q80,152 84,145 Z" fill="none" stroke="rgba(200,160,130,.4)" stroke-width="1"/>
+    <path d="M122,128 Q126,140 126,155 Q114,152 110,145 Z" fill="none" stroke="rgba(200,160,130,.4)" stroke-width="1"/>
+
+    <!-- LUNGS -->
+    <g id="btz-lungs" class="body-tap-zone" onclick="btZoneTap('lungs')" style="cursor:pointer">
+      <path d="M74,128 Q66,130 64,148 Q62,165 66,178 Q70,188 78,186 Q86,183 88,170 Q90,155 88,138 Q86,126 80,126 Q76,126 74,128 Z" fill="rgba(255,130,130,.55)" stroke="#c05050" stroke-width="1.2"/>
+      <path d="M120,128 Q128,130 130,148 Q132,165 128,178 Q124,188 116,186 Q108,183 106,170 Q104,155 106,138 Q108,126 114,126 Q118,126 120,128 Z" fill="rgba(255,130,130,.55)" stroke="#c05050" stroke-width="1.2"/>
+    </g>
+
+    <!-- HEART -->
+    <g id="btz-heart" class="body-tap-zone" onclick="btZoneTap('heart')" style="cursor:pointer">
+      <path d="M92,145 Q88,138 82,140 Q76,144 78,152 Q80,160 92,168 Q104,160 116,152 Q118,144 112,140 Q106,138 102,145 Q98,150 92,145 Z" fill="rgba(220,50,80,.8)" stroke="#a00030" stroke-width="1.2"/>
+    </g>
+
+    <!-- LIVER -->
+    <g id="btz-liver" class="body-tap-zone" onclick="btZoneTap('liver')" style="cursor:pointer">
+      <path d="M100,185 Q88,183 80,190 Q74,198 78,210 Q82,218 95,218 Q110,218 118,210 Q122,200 116,190 Q110,184 100,185 Z" fill="rgba(160,80,40,.7)" stroke="#8b4020" stroke-width="1.2"/>
+    </g>
+
+    <!-- STOMACH -->
+    <g id="btz-stomach" class="body-tap-zone" onclick="btZoneTap('stomach')" style="cursor:pointer">
+      <path d="M84,218 Q76,224 76,232 Q77,242 86,244 Q96,246 104,242 Q112,238 112,228 Q112,218 104,216 Q94,214 84,218 Z" fill="rgba(200,200,80,.65)" stroke="#909020" stroke-width="1.2"/>
+    </g>
+
+    <!-- KIDNEYS -->
+    <g id="btz-kidney" class="body-tap-zone" onclick="btZoneTap('kidney')" style="cursor:pointer">
+      <ellipse cx="76" cy="228" rx="9" ry="13" fill="rgba(180,80,60,.7)" stroke="#903030" stroke-width="1.2"/>
+      <ellipse cx="118" cy="228" rx="9" ry="13" fill="rgba(180,80,60,.7)" stroke="#903030" stroke-width="1.2"/>
+    </g>
+
+    <!-- Belly button -->
+    <ellipse cx="97" cy="235" rx="3" ry="2" fill="none" stroke="rgba(150,100,60,.5)" stroke-width="1"/>
+
+    <!-- Collarbone hints -->
+    <path d="M80,115 Q70,112 62,118" fill="none" stroke="rgba(200,160,130,.5)" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M114,115 Q124,112 132,118" fill="none" stroke="rgba(200,160,130,.5)" stroke-width="1.5" stroke-linecap="round"/>
+  </svg>`;
+
   return `<div class="game-wrap" style="--lc:var(--c-bodytap)">
   <div id="btIntro" style="text-align:center;margin-bottom:.75rem">
     <div style="font-size:2.5rem;margin-bottom:.3rem">🧍</div>
@@ -2985,26 +3056,13 @@ function buildBodyTapHTML(){
       </div>
     </div>
     <div class="pips" id="btPips"></div>
-    <div style="text-align:center;margin-bottom:.5rem">
-      <div id="btInstruction" style="font-family:'Baloo 2',cursive;font-size:clamp(1.1rem,4vw,1.5rem);font-weight:800;color:var(--c-bodytap)">Tap the HEART</div>
-      <div style="font-size:.65rem;color:var(--text3);margin-top:2px">Tap the glowing area on the body</div>
+    <div style="text-align:center;margin-bottom:.4rem">
+      <div id="btInstruction" style="font-family:'Baloo 2',cursive;font-size:clamp(1rem,4vw,1.4rem);font-weight:800;color:var(--c-bodytap)">Tap the HEART ❤️</div>
     </div>
-    <div style="position:relative;max-width:220px;margin:0 auto;">
-      <svg id="btSvg" viewBox="0 0 200 340" xmlns="http://www.w3.org/2000/svg" style="width:100%;filter:drop-shadow(0 0 8px rgba(253,186,116,.2))">
-        <!-- Body outline -->
-        <ellipse cx="100" cy="38" rx="28" ry="33" fill="none" stroke="rgba(253,186,116,.3)" stroke-width="1.5"/>
-        <rect x="68" y="70" width="64" height="100" rx="12" fill="none" stroke="rgba(253,186,116,.3)" stroke-width="1.5"/>
-        <rect x="36" y="76" width="26" height="90" rx="12" fill="none" stroke="rgba(253,186,116,.3)" stroke-width="1.5"/>
-        <rect x="138" y="76" width="26" height="90" rx="12" fill="none" stroke="rgba(253,186,116,.3)" stroke-width="1.5"/>
-        <rect x="74" y="172" width="24" height="100" rx="10" fill="none" stroke="rgba(253,186,116,.3)" stroke-width="1.5"/>
-        <rect x="102" y="172" width="24" height="100" rx="10" fill="none" stroke="rgba(253,186,116,.3)" stroke-width="1.5"/>
-        <ellipse cx="47" cy="175" rx="16" ry="14" fill="none" stroke="rgba(253,186,116,.3)" stroke-width="1.5"/>
-        <ellipse cx="153" cy="175" rx="16" ry="14" fill="none" stroke="rgba(253,186,116,.3)" stroke-width="1.5"/>
-        <!-- Tap zones -->
-        ${zones}
-      </svg>
+    <div style="position:relative;max-width:200px;margin:0 auto;">
+      ${svgBody}
     </div>
-    <div id="btFeedback" style="text-align:center;font-size:.82rem;font-weight:700;min-height:24px;margin-top:.25rem"></div>
+    <div id="btFeedback" style="text-align:center;font-size:.82rem;font-weight:700;min-height:24px;margin-top:.3rem"></div>
   </div>
   <div id="btEnd" style="display:none"></div>
 </div>`;
@@ -3031,15 +3089,21 @@ function btNextQ(){
   if(btQ>=TOTAL_Q){btEndGame();return;}
   btAnswered=false;
   const q=btQuestions[btQ];
-  // Reset all zone colors
+  // Reset all zone styles
   document.querySelectorAll('.body-tap-zone').forEach(z=>{
-    z.setAttribute('fill','rgba(253,186,116,.08)');
-    z.setAttribute('stroke','rgba(253,186,116,.2)');
-    z.classList.remove('highlight','correct-tap','wrong-tap');
+    z.querySelectorAll('path,ellipse,rect,line').forEach(s=>{
+      s.style.filter='';
+      s.style.opacity='1';
+    });
+    z.classList.remove('bt-correct','bt-wrong');
   });
-  // Highlight target zone
-  const zone=document.getElementById('btz-'+q.part);
-  if(zone)zone.classList.add('highlight');
+  // Pulse-highlight target zone
+  const targetZone=document.getElementById('btz-'+q.part);
+  if(targetZone){
+    targetZone.querySelectorAll('path,ellipse').forEach(s=>{
+      s.style.filter='drop-shadow(0 0 6px rgba(253,186,116,.9)) brightness(1.3)';
+    });
+  }
   const inst=document.getElementById('btInstruction');if(inst)inst.textContent=q.q;
   const qc=document.getElementById('btQC');if(qc)qc.textContent=`Q ${btQ+1}/10`;
   const fb=document.getElementById('btFeedback');if(fb)fb.textContent='';
@@ -3054,24 +3118,35 @@ window.btZoneTap=function(partId){
   const correct=btQuestions[btQ]?.part;
   const right=partId===correct;
   const pip=document.getElementById('btp'+btQ);if(pip){pip.classList.remove('cur');pip.classList.add(right?'r':'w2');}
-  const tapped=document.getElementById('btz-'+partId);
+  // Visual feedback on SVG
+  const tappedZone=document.getElementById('btz-'+partId);
   const correctZone=document.getElementById('btz-'+correct);
-  if(tapped){tapped.classList.remove('highlight');tapped.setAttribute('fill',right?'rgba(134,239,172,.4)':'rgba(248,113,113,.4)');}
-  if(!right&&correctZone){correctZone.classList.remove('highlight');correctZone.setAttribute('fill','rgba(134,239,172,.3)');}
+  if(tappedZone){
+    tappedZone.querySelectorAll('path,ellipse').forEach(s=>{
+      s.style.filter=right?'drop-shadow(0 0 10px #86efac) brightness(1.5)':'drop-shadow(0 0 8px #f87171) brightness(.8)';
+    });
+  }
+  if(!right && correctZone){
+    correctZone.querySelectorAll('path,ellipse').forEach(s=>{
+      s.style.filter='drop-shadow(0 0 10px #86efac) brightness(1.4)';
+    });
+  }
   const fb=document.getElementById('btFeedback');
   if(right){
     btStreak++;const tb=Math.max(0,Math.round(200*(btTLeft/btTMax))),gained=150+tb;
-    btScore+=gained;showFB('✓','#fdba74');showSC('+'+gained,'#fdba74');spawnParticles(tapped,'#fdba74');
+    btScore+=gained;showFB('✓','#fdba74');showSC('+'+gained,'#fdba74');
+    spawnParticles(document.getElementById('btz-'+partId)||document.getElementById('btSvg'),'#fdba74');
     if(btStreak>=3){const se=document.getElementById('btStreak');if(se)se.innerHTML=`<span class="streak-tag">🔥 ${btStreak} streak!</span>`;}
     if(fb){fb.textContent='✓ Correct!';fb.style.color='#86efac';}
     btResults.push(true);
   } else {
     btStreak=0;showFB('✗','#f87171');
-    if(fb){fb.textContent=`✗ That was the ${btQuestions[btQ]?.label||'?'}. Correct: ${BODY_TAP_QS.find(q=>q.part===correct)?.label||correct}`;fb.style.color='#f87171';}
+    const correctLabel=BODY_TAP_QS.find(q=>q.part===correct)?.label||correct;
+    if(fb){fb.textContent=`✗ Correct answer: ${correctLabel}`;fb.style.color='#f87171';}
     btResults.push(false);
   }
   const sd=document.getElementById('btScoreD');if(sd)sd.innerHTML=btScore.toLocaleString()+' <span>pts</span>';
-  btQ++;setTimeout(btNextQ,1100);
+  btQ++;setTimeout(btNextQ,1200);
 };
 
 function btStartTimer(secs){
@@ -3087,9 +3162,11 @@ function btTimeout(){
   if(btAnswered)return;btAnswered=true;
   const pip=document.getElementById('btp'+btQ);if(pip){pip.classList.remove('cur');pip.classList.add('w2');}
   btStreak=0;const correct=btQuestions[btQ]?.part;
-  const cz=document.getElementById('btz-'+correct);if(cz){cz.classList.remove('highlight');cz.setAttribute('fill','rgba(134,239,172,.3)');}
-  const fb=document.getElementById('btFeedback');if(fb){fb.textContent='⏰ Time up!';fb.style.color='#fbbf24';}
-  btTimes.push(btTMax);btResults.push(false);showFB('⏰','#fbbf24');btQ++;setTimeout(btNextQ,1100);
+  const cz=document.getElementById('btz-'+correct);
+  if(cz){cz.querySelectorAll('path,ellipse').forEach(s=>{s.style.filter='drop-shadow(0 0 10px #86efac) brightness(1.4)';});}
+  const fb=document.getElementById('btFeedback');
+  if(fb){fb.textContent='⏰ Time up!';fb.style.color='#fbbf24';}
+  btTimes.push(btTMax);btResults.push(false);showFB('⏰','#fbbf24');btQ++;setTimeout(btNextQ,1200);
 }
 function btEndGame(){
   clearInterval(btTiv);
@@ -3212,7 +3289,7 @@ function ppNextQ(){
   const qc=document.getElementById('ppQC');if(qc)qc.textContent=`Q ${ppQ+1}/10`;
   const pill=document.getElementById('ppPill');if(pill)pill.textContent=ppLvl.charAt(0).toUpperCase()+ppLvl.slice(1);
   ppBuildAnswers();
-  const timeSecs={easy:15,medium:12,hard:10}[ppLvl];
+  const timeSecs={easy:30,medium:25,hard:20}[ppLvl];
   ppStartTimer(timeSecs*getTM()); ppQStart=Date.now();
   if(ppQ>0){const p=document.getElementById('ppp'+(ppQ-1));if(p)p.classList.remove('cur');}
   const cp=document.getElementById('ppp'+ppQ);if(cp)cp.classList.add('cur');

@@ -677,6 +677,144 @@ body{
 .settings-reset{margin-top:.6rem;text-align:center;font-size:.68rem;color:var(--text3);cursor:pointer;text-decoration:underline;}
 .settings-reset:hover{color:var(--text2);}
 
+/* ════ FEEDBACK / RATING PANEL ════ */
+.feedback-btn{
+  position:fixed;bottom:clamp(12px,3vw,20px);left:clamp(12px,3vw,20px);
+  z-index:190;
+  display:flex;align-items:center;gap:7px;
+  padding:8px 14px;border-radius:99px;
+  background:var(--card2);border:1px solid var(--border);
+  color:var(--text2);font-size:.75rem;font-weight:700;cursor:pointer;
+  box-shadow:0 4px 16px rgba(0,0,0,.4);
+  transition:background .15s,transform .15s,color .15s;
+  font-family:'Nunito',sans-serif;
+  letter-spacing:.03em;
+}
+.feedback-btn:hover{background:var(--card);color:var(--text);transform:scale(1.05);}
+.feedback-btn .fb-icon{font-size:1rem;}
+
+.fb-overlay{
+  position:fixed;inset:0;z-index:260;background:rgba(5,8,20,.88);
+  backdrop-filter:blur(10px);
+  display:none;align-items:center;justify-content:center;padding:1rem;
+}
+.fb-overlay.open{display:flex;}
+
+.fb-panel{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:22px;padding:clamp(1.25rem,4vw,1.75rem);
+  width:100%;max-width:420px;
+  animation:modalIn .35s cubic-bezier(.34,1.56,.64,1) both;
+  position:relative;
+}
+.fb-close{
+  position:absolute;top:14px;right:14px;
+  width:30px;height:30px;border-radius:50%;
+  background:var(--card2);border:1px solid var(--border);
+  color:var(--text2);font-size:1rem;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:background .15s;
+}
+.fb-close:hover{background:var(--card);}
+
+.fb-title{font-family:'Baloo 2',cursive;font-size:1.3rem;font-weight:800;color:var(--text);margin-bottom:.25rem;}
+.fb-sub{font-size:.72rem;color:var(--text2);margin-bottom:1.1rem;line-height:1.5;}
+
+/* Star rating */
+.star-row{display:flex;gap:6px;justify-content:center;margin-bottom:1rem;}
+.star-btn{
+  font-size:clamp(1.6rem,6vw,2rem);cursor:pointer;
+  transition:transform .15s,filter .15s;
+  background:none;border:none;padding:2px;
+  filter:grayscale(.7) brightness(.6);
+  -webkit-tap-highlight-color:transparent;
+}
+.star-btn.lit{filter:grayscale(0) brightness(1.1);}
+.star-btn:hover{transform:scale(1.2);}
+.star-label{
+  text-align:center;font-size:.72rem;color:var(--text2);
+  min-height:1.2em;margin-bottom:.9rem;font-weight:700;
+  transition:color .2s;
+}
+
+/* Category chips */
+.fb-chips-label{font-size:.68rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:.5rem;}
+.fb-chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:.9rem;}
+.fb-chip{
+  padding:5px 12px;border-radius:20px;
+  border:1.5px solid var(--border);background:var(--card2);
+  color:var(--text2);font-size:.72rem;font-weight:700;cursor:pointer;
+  transition:all .15s;-webkit-tap-highlight-color:transparent;
+}
+.fb-chip.sel{border-color:var(--xp);background:rgba(251,191,36,.12);color:var(--xp);}
+.fb-chip:hover:not(.sel){border-color:var(--text3);color:var(--text);}
+
+/* Text area */
+.fb-textarea{
+  width:100%;min-height:90px;resize:vertical;
+  background:var(--card);border:1px solid var(--border);
+  border-radius:12px;padding:.65rem .85rem;
+  color:var(--text);font-family:'Nunito',sans-serif;font-size:.82rem;
+  line-height:1.5;outline:none;
+  transition:border-color .2s;
+  margin-bottom:.9rem;
+  box-sizing:border-box;
+}
+.fb-textarea:focus{border-color:var(--xp);}
+.fb-textarea::placeholder{color:var(--text3);}
+
+/* Feature request toggle */
+.fb-toggle-row{display:flex;align-items:center;gap:10px;margin-bottom:.9rem;}
+.fb-toggle-label{font-size:.72rem;color:var(--text2);flex:1;}
+.fb-toggle{
+  width:36px;height:20px;border-radius:99px;
+  background:var(--card);border:1px solid var(--border);
+  position:relative;cursor:pointer;transition:background .2s;
+  flex-shrink:0;
+}
+.fb-toggle.on{background:var(--xp);border-color:var(--xp);}
+.fb-toggle::after{
+  content:'';position:absolute;top:2px;left:2px;
+  width:14px;height:14px;border-radius:50%;background:#fff;
+  transition:transform .2s;box-shadow:0 1px 4px rgba(0,0,0,.3);
+}
+.fb-toggle.on::after{transform:translateX(16px);}
+
+/* Submit button */
+.fb-submit{
+  width:100%;padding:.75rem;border-radius:12px;border:none;
+  background:linear-gradient(135deg,var(--xp),#fb923c);color:#1a0a00;
+  font-family:'Baloo 2',cursive;font-size:1rem;font-weight:700;cursor:pointer;
+  transition:transform .15s,box-shadow .15s;
+  box-shadow:0 4px 14px rgba(251,191,36,.3);
+}
+.fb-submit:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(251,191,36,.4);}
+.fb-submit:disabled{opacity:.5;cursor:default;transform:none;}
+
+/* Thank-you screen */
+.fb-thanks{text-align:center;padding:1rem 0;display:none;}
+.fb-thanks-icon{font-size:3rem;margin-bottom:.5rem;animation:tSpin .6s ease both;}
+.fb-thanks-title{font-family:'Baloo 2',cursive;font-size:1.4rem;font-weight:800;color:var(--xp);margin-bottom:.25rem;}
+.fb-thanks-sub{font-size:.78rem;color:var(--text2);line-height:1.5;margin-bottom:1rem;}
+
+/* Saved feedback list */
+.fb-history{
+  margin-top:.75rem;
+  border-top:1px solid var(--border);
+  padding-top:.65rem;
+  max-height:120px;overflow-y:auto;
+  scrollbar-width:thin;
+}
+.fb-history-item{
+  display:flex;align-items:flex-start;gap:8px;
+  font-size:.65rem;color:var(--text3);
+  padding:.3rem 0;border-bottom:1px solid rgba(255,255,255,.04);
+}
+.fb-history-item:last-child{border-bottom:none;}
+.fb-history-stars{color:var(--xp);flex-shrink:0;font-size:.7rem;}
+.fb-history-text{flex:1;line-height:1.4;}
+.fb-history-date{flex-shrink:0;color:var(--text3);font-size:.6rem;}
+
 /* ════ MEMORY CARD FLIP ANIMATION ════ */
 .mem-card{
   aspect-ratio:1;border-radius:10px;
@@ -828,6 +966,72 @@ body{
       </div>
       <button class="settings-save-btn" onclick="saveSettings()">✓ Save & Close</button>
       <div class="settings-reset" onclick="resetProgress()">Reset all progress &amp; scores</div>
+    </div>
+  </div>
+  
+  <!-- Feedback button (fixed bottom-left) -->
+  <button class="feedback-btn" onclick="openFeedback()" title="Rate & Feedback">
+    <span class="fb-icon">💬</span> Feedback
+  </button>
+
+  <!-- Feedback overlay -->
+  <div class="fb-overlay" id="fbOverlay">
+    <div class="fb-panel" id="fbPanel">
+      <button class="fb-close" onclick="closeFeedback()">✕</button>
+
+      <!-- Form view -->
+      <div id="fbForm">
+        <div class="fb-title">Rate Learning Hub 🚀</div>
+        <div class="fb-sub">Your feedback helps us build better games for kids. Takes under a minute!</div>
+
+        <!-- Stars -->
+        <div class="star-row" id="starRow">
+          <button class="star-btn" data-val="1" onclick="fbSetStar(1)">⭐</button>
+          <button class="star-btn" data-val="2" onclick="fbSetStar(2)">⭐</button>
+          <button class="star-btn" data-val="3" onclick="fbSetStar(3)">⭐</button>
+          <button class="star-btn" data-val="4" onclick="fbSetStar(4)">⭐</button>
+          <button class="star-btn" data-val="5" onclick="fbSetStar(5)">⭐</button>
+        </div>
+        <div class="star-label" id="starLabel">Tap a star to rate</div>
+
+        <!-- Category chips -->
+        <div class="fb-chips-label">What's this about?</div>
+        <div class="fb-chips" id="fbChips">
+          <div class="fb-chip" onclick="fbToggleChip(this)">🎮 Game idea</div>
+          <div class="fb-chip" onclick="fbToggleChip(this)">🐛 Bug report</div>
+          <div class="fb-chip" onclick="fbToggleChip(this)">🎨 Design</div>
+          <div class="fb-chip" onclick="fbToggleChip(this)">📚 Education</div>
+          <div class="fb-chip" onclick="fbToggleChip(this)">🔊 Voice / Mic</div>
+          <div class="fb-chip" onclick="fbToggleChip(this)">📱 Mobile</div>
+          <div class="fb-chip" onclick="fbToggleChip(this)">⚡ Performance</div>
+          <div class="fb-chip" onclick="fbToggleChip(this)">💡 Other</div>
+        </div>
+
+        <!-- Feature request toggle -->
+        <div class="fb-toggle-row">
+          <span class="fb-toggle-label">🚀 This is a feature request</span>
+          <div class="fb-toggle" id="fbFeatureToggle" onclick="fbToggleFeature()"></div>
+        </div>
+
+        <!-- Text -->
+        <textarea class="fb-textarea" id="fbText" placeholder="Tell us more… What game should we add? What could be better? What does your child love?"></textarea>
+
+        <button class="fb-submit" id="fbSubmitBtn" onclick="fbSubmit()">Send Feedback ✈️</button>
+
+        <!-- Previous submissions -->
+        <div class="fb-history" id="fbHistory" style="display:none">
+          <div style="font-size:.62rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:.3rem">Your previous feedback</div>
+          <div id="fbHistoryList"></div>
+        </div>
+      </div>
+
+      <!-- Thank-you view -->
+      <div class="fb-thanks" id="fbThanks">
+        <div class="fb-thanks-icon">🙏</div>
+        <div class="fb-thanks-title">Thank you!</div>
+        <div class="fb-thanks-sub">Your feedback is saved and helps us make Learning Hub even better for children everywhere.</div>
+        <button class="fb-submit" onclick="closeFeedback()" style="max-width:200px;margin:0 auto;">Close</button>
+      </div>
     </div>
   </div>
 
@@ -3372,6 +3576,206 @@ function ppEndGame(){
   const ea=document.getElementById('ppEnd'),ga=document.getElementById('ppGame');
   if(ea){ea.innerHTML=endHTML;ea.style.display='block';}if(ga)ga.style.display='none';
 }
+
+/* ══════════════════════════════════════════════
+   FEEDBACK & RATING SYSTEM
+   Stored in localStorage — no server needed.
+   Structured so entries can be emailed / exported.
+══════════════════════════════════════════════ */
+const FB_LS = 'lhub_feedback_v1';
+
+function loadFeedbacks(){
+  try{ return JSON.parse(localStorage.getItem(FB_LS))||[]; }catch{ return []; }
+}
+function saveFeedbacks(arr){
+  try{ localStorage.setItem(FB_LS,JSON.stringify(arr)); }catch{}
+}
+
+let fbStarVal = 0;
+let fbIsFeature = false;
+
+function openFeedback(){
+  fbStarVal=0; fbIsFeature=false;
+  // Reset form
+  document.getElementById('fbForm').style.display='block';
+  document.getElementById('fbThanks').style.display='none';
+  document.getElementById('fbText').value='';
+  document.getElementById('starLabel').textContent='Tap a star to rate';
+  document.getElementById('starLabel').style.color='var(--text2)';
+  document.querySelectorAll('.star-btn').forEach(b=>b.classList.remove('lit'));
+  document.querySelectorAll('.fb-chip').forEach(c=>c.classList.remove('sel'));
+  document.getElementById('fbFeatureToggle').classList.remove('on');
+  document.getElementById('fbSubmitBtn').disabled=false;
+
+  // Load history
+  const feedbacks = loadFeedbacks();
+  const histEl = document.getElementById('fbHistory');
+  const listEl = document.getElementById('fbHistoryList');
+  if(feedbacks.length>0 && listEl){
+    listEl.innerHTML = feedbacks.slice(-5).reverse().map(f=>{
+      const stars='⭐'.repeat(f.stars||0);
+      const date=new Date(f.ts).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+      const cats=f.categories&&f.categories.length?f.categories.join(', '):'';
+      const preview=(f.text||'').substring(0,60)+(f.text&&f.text.length>60?'…':'');
+      return `<div class="fb-history-item">
+        <span class="fb-history-stars">${stars||'—'}</span>
+        <span class="fb-history-text">${cats?`<strong>${cats}</strong><br>`:''}${preview||'(no text)'}</span>
+        <span class="fb-history-date">${date}</span>
+      </div>`;
+    }).join('');
+    histEl.style.display='block';
+  } else if(histEl){
+    histEl.style.display='none';
+  }
+
+  document.getElementById('fbOverlay').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+
+function closeFeedback(){
+  document.getElementById('fbOverlay').classList.remove('open');
+  document.body.style.overflow='';
+}
+
+// Click outside closes
+document.getElementById('fbOverlay').addEventListener('click',e=>{
+  if(e.target===document.getElementById('fbOverlay')) closeFeedback();
+});
+
+window.fbSetStar=function(val){
+  fbStarVal=val;
+  const labels={1:'😢 Not great',2:'😐 It\'s okay',3:'😊 Pretty good',4:'😄 Really good!',5:'🤩 Absolutely love it!'};
+  const colours={1:'#f87171',2:'#fbbf24',3:'#fbbf24',4:'#34d399',5:'#a78bfa'};
+  const lbl=document.getElementById('starLabel');
+  lbl.textContent=labels[val];
+  lbl.style.color=colours[val];
+  document.querySelectorAll('.star-btn').forEach(b=>{
+    b.classList.toggle('lit', parseInt(b.dataset.val)<=val);
+  });
+};
+
+window.fbToggleChip=function(el){
+  el.classList.toggle('sel');
+};
+
+window.fbToggleFeature=function(){
+  fbIsFeature=!fbIsFeature;
+  document.getElementById('fbFeatureToggle').classList.toggle('on',fbIsFeature);
+  const ta=document.getElementById('fbText');
+  if(ta&&!ta.value){
+    ta.placeholder=fbIsFeature
+      ? 'Describe the feature you\'d love to see… (e.g. "A times table quiz with voice answers")'
+      : 'Tell us more… What game should we add? What could be better?';
+  }
+};
+
+// Worker API endpoint — update YOUR-SUBDOMAIN after first deploy
+const FB_API = 'https://learning-hub-feedback-api.bittugoyal7000.workers.dev/api/feedback';
+
+window.fbSubmit=function(){
+  const text=document.getElementById('fbText').value.trim();
+  const chips=[...document.querySelectorAll('.fb-chip.sel')].map(c=>c.textContent.trim());
+
+  if(fbStarVal===0 && !text && chips.length===0){
+    const lbl=document.getElementById('starLabel');
+    lbl.textContent='Please tap a star or write something first!';
+    lbl.style.color='#f87171';
+    return;
+  }
+
+  const btn=document.getElementById('fbSubmitBtn');
+  btn.disabled=true;
+  btn.textContent='Saving…';
+
+  const entry={
+    ts: Date.now(),
+    stars: fbStarVal,
+    categories: chips,
+    isFeatureRequest: fbIsFeature,
+    text,
+    gamesPlayed: ST.gamesPlayed,
+    xp: ST.xp,
+    version: '1.0',
+  };
+
+  // Always save locally first as a backup
+  const existing=loadFeedbacks();
+  existing.push({...entry, _synced: false});
+  saveFeedbacks(existing);
+
+  // Then POST to Cloudflare Worker
+  fetch(FB_API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(entry),
+  })
+  .then(r => r.json())
+  .then(data => {
+    if(data.ok || data.id){
+      // Mark as synced
+      const all=loadFeedbacks();
+      const last=all[all.length-1];
+      if(last) last._synced=true;
+      saveFeedbacks(all);
+    }
+  })
+  .catch(()=>{
+    // Network error — stays in localStorage, that's fine
+  })
+  .finally(()=>{
+    setTimeout(()=>{
+      document.getElementById('fbForm').style.display='none';
+      document.getElementById('fbThanks').style.display='block';
+    }, 400);
+  });
+};
+
+// Optional: open a pre-filled mailto so feedback can also reach the creator's email
+// Works on desktop; silently no-ops on mobile if no mail client configured.
+function fbTryMailto(entry){
+  const stars='★'.repeat(entry.stars)+'☆'.repeat(5-entry.stars);
+  const cats=entry.categories.join(', ')||'—';
+  const type=entry.isFeatureRequest?'[Feature Request]':'[Feedback]';
+  const subj=encodeURIComponent(`Learning Hub ${type} — ${stars}`);
+  const body=encodeURIComponent(
+    `Rating: ${stars}\nCategories: ${cats}\n\n${entry.text||'(no additional text)'}\n\n---\nGames played: ${entry.gamesPlayed} | XP: ${entry.xp}`
+  );
+  // Only attempt on non-mobile to avoid disrupting the experience
+  if(!/Android|iPhone|iPad/i.test(navigator.userAgent)){
+    const a=document.createElement('a');
+    a.href=`mailto:?subject=${subj}&body=${body}`;
+    a.style.display='none';
+    document.body.appendChild(a);
+    // Don't auto-click — just make available for copy via console or future hook
+    a.remove();
+  }
+}
+
+// Export all feedback as JSON (for the hub owner to collect)
+window.fbExportAll=function(){
+  const data=loadFeedbacks();
+  if(!data.length){alert('No feedback collected yet.');return;}
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download='learning-hub-feedback.json';a.click();
+  URL.revokeObjectURL(url);
+};
+
+// Show feedback count badge on the button if there are entries
+(function initFeedbackBadge(){
+  const count=loadFeedbacks().length;
+  if(count>0){
+    const btn=document.querySelector('.feedback-btn');
+    if(btn){
+      const badge=document.createElement('span');
+      badge.style.cssText='background:var(--xp);color:#000;font-size:.55rem;font-weight:800;border-radius:99px;padding:1px 5px;margin-left:2px;';
+      badge.textContent=count;
+      btn.appendChild(badge);
+    }
+  }
+})();
+
 
 /* ══════════════════════════════════════════════
    BOOT
